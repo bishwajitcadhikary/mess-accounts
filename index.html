@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Mess Accounts — Ledger</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cover: #16261e;
+    --cover-alt: #1f3b2e;
+    --paper: #f4efe1;
+    --paper-line: #ddd4bb;
+    --paper-line-strong: #c9bd9c;
+    --ink: #1c1a15;
+    --ink-soft: #6b6355;
+    --brass: #b9862f;
+    --brass-dark: #8f6821;
+    --debit: #a2352a;
+    --credit: #2e6e5c;
+    --font-display: 'Fraunces', serif;
+    --font-mono: 'IBM Plex Mono', monospace;
+    --font-sans: 'Inter', sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background: radial-gradient(ellipse at top, var(--cover-alt) 0%, var(--cover) 60%);
+    min-height:100vh;
+    font-family:var(--font-sans);
+    color:var(--ink);
+    padding:48px 20px 80px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+  }
+  @media (prefers-reduced-motion: no-preference){
+    .book{ animation: rise .55s cubic-bezier(.2,.7,.3,1) both; }
+    @keyframes rise{ from{opacity:0; transform:translateY(14px);} to{opacity:1; transform:translateY(0);} }
+  }
+
+  .brandline{
+    color: #d9cfa8;
+    font-family: var(--font-sans);
+    letter-spacing: .28em;
+    font-size: 11px;
+    text-transform: uppercase;
+    margin-bottom: 18px;
+    opacity: .8;
+  }
+  .print-only{ display:none; }
+
+  .book{
+    width:100%;
+    max-width: 940px;
+    background: var(--paper);
+    border-radius: 10px 10px 6px 6px;
+    box-shadow: 0 30px 70px -20px rgba(0,0,0,.55), 0 2px 0 rgba(255,255,255,.4) inset;
+    position:relative;
+    overflow: hidden;
+  }
+  .book::before{
+    content:"";
+    position:absolute; left:0; top:0; bottom:0; width:14px;
+    background: linear-gradient(90deg, rgba(0,0,0,.18), transparent);
+  }
+
+  header.top{
+    background: var(--cover);
+    color: var(--paper);
+    padding: 26px 34px 22px 42px;
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+  header.top .titles .kicker{
+    font-family: var(--font-sans);
+    font-size: 11px;
+    letter-spacing: .24em;
+    text-transform: uppercase;
+    color: var(--brass);
+    margin-bottom: 6px;
+  }
+  header.top .titles h1{
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 30px;
+    margin: 0;
+    letter-spacing: .01em;
+  }
+  header.top .titles .sub{
+    font-family: var(--font-sans);
+    font-size: 13px;
+    color: #c8bfa0;
+    margin-top: 4px;
+  }
+
+  .month-control{ display:flex; flex-direction:column; gap:6px; align-items:flex-end; }
+  .month-control label{ font-size:10px; letter-spacing:.18em; text-transform:uppercase; color:#b6ab84; }
+  .month-row{ display:flex; gap:8px; align-items:center; }
+  input[type="month"]{
+    font-family: var(--font-mono);
+    font-size: 14px;
+    background: var(--cover-alt);
+    border: 1px solid #3a5646;
+    color: var(--paper);
+    padding: 7px 10px;
+    border-radius: 5px;
+  }
+  select#monthJump{
+    font-family: var(--font-sans);
+    font-size: 12px;
+    background: var(--cover-alt);
+    border: 1px solid #3a5646;
+    color: var(--paper);
+    padding: 7px 8px;
+    border-radius: 5px;
+    max-width: 116px;
+  }
+
+  main{ padding: 30px 42px 40px; position:relative; }
+
+  .section{ margin-bottom: 34px; }
+  .section-head{
+    display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:6px;
+    border-bottom: 1.5px solid var(--ink);
+    padding-bottom: 8px; margin-bottom: 14px;
+  }
+  .section-head h2{ font-family: var(--font-display); font-weight: 600; font-size: 18px; margin: 0; letter-spacing: .01em; }
+  .section-head .hint{ font-size: 11px; color: var(--ink-soft); font-family: var(--font-sans); }
+
+  table{ width:100%; border-collapse: collapse; }
+  th{
+    text-align:left; font-family: var(--font-sans); font-size: 10.5px; letter-spacing: .1em;
+    text-transform: uppercase; color: var(--ink-soft); font-weight: 600;
+    padding: 0 8px 8px; border-bottom: 1px dashed var(--paper-line-strong);
+  }
+  th.num, td.num{ text-align:right; }
+  td{
+    padding: 9px 8px; border-bottom: 1px dotted var(--paper-line);
+    font-family: var(--font-mono); font-size: 14px; vertical-align: middle;
+  }
+  td.name{ font-family: var(--font-sans); font-weight:600; font-size:14px; }
+  tr.total-row td{ border-top: 1.5px solid var(--ink); border-bottom:none; font-weight: 600; padding-top: 11px; }
+  tr.total-row td.name{ font-family:var(--font-display); font-style:italic; }
+
+  input.cell{
+    width: 88px; font-family: var(--font-mono); font-size: 14px; background: transparent;
+    border: none; border-bottom: 1px solid var(--paper-line-strong); padding: 3px 2px;
+    color: var(--ink); text-align: right;
+  }
+  input.cell:focus{ outline:none; border-bottom: 1.5px solid var(--brass-dark); background: rgba(185,134,47,.06); }
+  input.cell-name{ width: 130px; text-align:left; font-family: var(--font-sans); font-weight:600; }
+
+  .due-pos{ color: var(--debit); }
+  .due-neg{ color: var(--credit); }
+
+  .stamp{
+    position:absolute; top: 8px; right: 34px; width: 108px; height:108px;
+    border: 2.5px solid var(--brass); border-radius: 50%; transform: rotate(-11deg);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    color: var(--brass-dark); font-family: var(--font-display); text-align:center; opacity:.92;
+    box-shadow: 0 0 0 3px rgba(185,134,47,.12);
+  }
+  .stamp .s-label{ font-family: var(--font-sans); font-size:8.5px; letter-spacing:.14em; text-transform:uppercase; margin-bottom:2px;}
+  .stamp .s-value{ font-size: 24px; font-weight:700; line-height:1; }
+  .stamp .s-unit{ font-family: var(--font-sans); font-size:9px; margin-top:2px; letter-spacing:.06em;}
+
+  .row-actions{ width: 28px; }
+  .icon-btn{
+    background:none; border:none; cursor:pointer; color: var(--ink-soft); font-size: 15px;
+    line-height:1; padding: 2px 4px; border-radius:4px;
+  }
+  .icon-btn:hover{ color: var(--debit); background: rgba(162,53,42,.08); }
+  .icon-btn:disabled{ opacity:.25; cursor:not-allowed; }
+  .icon-btn:disabled:hover{ color: var(--ink-soft); background:none; }
+
+  .add-row-btn{
+    margin-top: 10px; background: none; border: 1px dashed var(--paper-line-strong);
+    color: var(--ink-soft); font-family: var(--font-sans); font-size: 12.5px;
+    padding: 7px 12px; border-radius: 6px; cursor: pointer;
+  }
+  .add-row-btn:hover{ border-color: var(--brass); color: var(--brass-dark); }
+
+  footer.strip{
+    background: var(--cover-alt); color: #cfc6a5; font-family: var(--font-sans); font-size: 11px;
+    padding: 12px 42px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;
+  }
+  .save-state{ font-family: var(--font-mono); font-size: 10.5px; opacity:.8; }
+  .footer-actions{ display:flex; gap:16px; align-items:center; }
+  .link-btn{ background:none; border:none; color:#cfc6a5; text-decoration:underline; cursor:pointer; font-family:var(--font-sans); font-size:11px; padding:0; }
+  .link-btn:hover{ color: #fff; }
+  .link-btn.brass{ color: var(--brass); }
+  .link-btn.brass:hover{ color: #e0b25a; }
+
+  .col-note{ font-size:10.5px; color: var(--ink-soft); font-family:var(--font-sans); }
+
+  @media (max-width: 640px){
+    header.top{ padding: 20px 20px 18px; }
+    main{ padding: 22px 18px 30px; }
+    .stamp{ width:84px; height:84px; right:16px; top:4px; }
+    .stamp .s-value{ font-size:19px; }
+    input.cell{ width:64px; }
+    input.cell-name{ width:92px; }
+    th, td{ padding: 7px 4px; }
+  }
+
+  @media print{
+    body{ background:#fff; padding:0; }
+    .brandline{ display:none; }
+    .book{ box-shadow:none; border-radius:0; max-width:100%; }
+    .book::before{ display:none; }
+    header.top{ background:#fff; color:var(--ink); border-bottom:2px solid var(--ink); }
+    header.top .titles .kicker{ color:var(--brass-dark); }
+    header.top .titles .sub{ color:var(--ink-soft); }
+    .month-control{ display:none; }
+    .print-only{ display:block; font-family:var(--font-mono); font-size:13px; color:var(--ink); }
+    footer.strip{ display:none; }
+    .add-row-btn, .row-actions{ display:none; }
+    input.cell{ border-bottom:none; color:var(--ink); }
+    .stamp{ border-color:var(--ink); color:var(--ink); }
+    table{ page-break-inside:auto; }
+    tr{ page-break-inside:avoid; }
+  }
+</style>
+</head>
+<body>
+
+  <div class="brandline">SOFTCENTS &nbsp;·&nbsp; SHARED HOUSE LEDGER</div>
+
+  <div class="book" id="book">
+    <header class="top">
+      <div class="titles">
+        <div class="kicker">মেস হিসাব</div>
+        <h1>Mess Accounts</h1>
+        <div class="sub">Provisions, meals &amp; rent — split automatically</div>
+        <div class="print-only" id="printMonthLabel"></div>
+      </div>
+      <div class="month-control">
+        <label for="monthInput">Ledger page</label>
+        <div class="month-row">
+          <select id="monthJump" title="Jump to a saved month"></select>
+          <input type="month" id="monthInput" />
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <!-- PROVISIONS & MEALS -->
+      <section class="section">
+        <div class="section-head">
+          <h2>Provisions &amp; Meals</h2>
+          <span class="hint">Meal rate = total cost ÷ total meals, rounded up</span>
+        </div>
+        <div style="position:relative;">
+          <div class="stamp">
+            <div class="s-label">Meal Rate</div>
+            <div class="s-value" id="stampRate">৳0</div>
+            <div class="s-unit">per meal</div>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th class="num">Cost paid (৳)</th>
+                <th class="num">Meals</th>
+                <th class="num">Expense (৳)</th>
+                <th class="num">Due (৳)</th>
+                <th class="row-actions"></th>
+              </tr>
+            </thead>
+            <tbody id="mealRows"></tbody>
+            <tfoot>
+              <tr class="total-row">
+                <td class="name">Total</td>
+                <td class="num" id="totCost">0</td>
+                <td class="num" id="totMeals">0</td>
+                <td class="num" id="totExpense">0</td>
+                <td class="num" id="totDue">0</td>
+                <td></td>
+              </tr>
+            </tfoot>
+          </table>
+          <button class="add-row-btn" id="addPersonBtn">+ Add person</button>
+        </div>
+      </section>
+
+      <!-- OTHER COSTS -->
+      <section class="section">
+        <div class="section-head">
+          <h2>Other Costs</h2>
+          <span class="hint" id="otherHint">Split evenly across 4 people</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th class="num">Amount (৳)</th>
+              <th class="num">Per head (৳)</th>
+              <th class="row-actions"></th>
+            </tr>
+          </thead>
+          <tbody id="otherRows"></tbody>
+          <tfoot>
+            <tr class="total-row">
+              <td class="name">Total</td>
+              <td class="num" id="totOther">0</td>
+              <td class="num" id="totOtherHead">0</td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+        <button class="add-row-btn" id="addOtherBtn">+ Add cost item</button>
+      </section>
+
+      <!-- FINAL SETTLEMENT -->
+      <section class="section" style="margin-bottom:6px;">
+        <div class="section-head">
+          <h2>Final Settlement</h2>
+          <span class="hint">Others share + meal due + rent</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th class="num">Others (৳)</th>
+              <th class="num">Meal due (৳)</th>
+              <th class="num">Rent (৳)</th>
+              <th class="num">Total (৳)</th>
+            </tr>
+          </thead>
+          <tbody id="finalRows"></tbody>
+          <tfoot>
+            <tr class="total-row">
+              <td class="name">Total</td>
+              <td class="num" id="fTotOther">0</td>
+              <td class="num" id="fTotDue">0</td>
+              <td class="num" id="fTotRent">0</td>
+              <td class="num" id="fTotTotal">0</td>
+            </tr>
+          </tfoot>
+        </table>
+        <div class="col-note">"+" = owes to the house pot &nbsp;·&nbsp; "−" = credited back</div>
+      </section>
+    </main>
+
+    <footer class="strip">
+      <span class="save-state" id="saveState">saved</span>
+      <div class="footer-actions">
+        <button class="link-btn brass" id="exportPdfBtn">export as PDF</button>
+        <button class="link-btn" id="resetBtn">reset this month</button>
+      </div>
+    </footer>
+  </div>
+
+<script>
+function uid(){ return 'p' + Math.random().toString(36).slice(2,9); }
+
+function defaultState(){
+  const names = ["Bishwajit","Bilash","Robiul","Torikul"];
+  const people = names.map(n => ({ id: uid(), name: n }));
+  const cost = {}, meals = {}, rent = {};
+  people.forEach(p => { cost[p.id]=0; meals[p.id]=0; rent[p.id]=0; });
+  return {
+    people,
+    cost, meals, rent,
+    other: [
+      {name:"Maid", amount:0},
+      {name:"Wastes", amount:0},
+      {name:"Internet", amount:0},
+      {name:"Electricity", amount:0}
+    ]
+  };
+}
+
+let currentMonth = new Date().toISOString().slice(0,7);
+let state = defaultState();
+let saveTimer = null;
+
+function fmt(n){
+  if(!isFinite(n) || isNaN(n)) n = 0;
+  n = Math.round(n*100)/100;
+  const sign = n < 0 ? '−' : '';
+  const abs = Math.abs(n);
+  return sign + abs.toLocaleString('en-US', {minimumFractionDigits: abs%1===0?0:2, maximumFractionDigits:2});
+}
+function fmtSigned(n){
+  if(!isFinite(n) || isNaN(n)) n = 0;
+  n = Math.round(n*100)/100;
+  if(n === 0) return fmt(0);
+  return (n > 0 ? '+' : '−') + fmt(Math.abs(n));
+}
+
+function calc(){
+  const ids = state.people.map(p=>p.id);
+  const N = Math.max(ids.length, 1);
+  const totCost = ids.reduce((s,id)=>s+ (Number(state.cost[id])||0), 0);
+  const totMeals = ids.reduce((s,id)=>s+ (Number(state.meals[id])||0), 0);
+  const mealRate = totMeals > 0 ? Math.ceil(totCost/totMeals) : 0;
+
+  const expense = {}, due = {};
+  ids.forEach(id=>{
+    expense[id] = mealRate * (Number(state.meals[id])||0);
+    due[id] = expense[id] - (Number(state.cost[id])||0);
+  });
+
+  const totOther = state.other.reduce((s,o)=> s + (Number(o.amount)||0), 0);
+  const perHead = ids.length ? totOther / N : 0;
+
+  const finalTotal = {};
+  ids.forEach(id=>{
+    finalTotal[id] = perHead + due[id] + (Number(state.rent[id])||0);
+  });
+
+  return { totCost, totMeals, mealRate, expense, due, totOther, perHead, finalTotal, N: ids.length };
+}
+
+// ---- Structural build (rare: on load, add/remove person, add/remove other item) ----
+function buildRows(){
+  const mealRows = document.getElementById('mealRows');
+  mealRows.innerHTML = state.people.map(p=>`
+    <tr data-row-id="${p.id}">
+      <td><input class="cell cell-name" data-kind="pname" data-id="${p.id}" type="text" value="${escapeAttr(p.name)}"/></td>
+      <td class="num"><input class="cell" data-kind="cost" data-id="${p.id}" type="number" step="any" value="${state.cost[p.id]||0}"/></td>
+      <td class="num"><input class="cell" data-kind="meals" data-id="${p.id}" type="number" step="any" value="${state.meals[p.id]||0}"/></td>
+      <td class="num" data-out="expense" data-id="${p.id}">0</td>
+      <td class="num" data-out="due" data-id="${p.id}">0</td>
+      <td class="row-actions"><button class="icon-btn" data-kind="persondel" data-id="${p.id}" title="Remove person" ${state.people.length<=1?'disabled':''}>✕</button></td>
+    </tr>
+  `).join('');
+
+  const otherRows = document.getElementById('otherRows');
+  otherRows.innerHTML = state.other.map((o,i)=>`
+    <tr>
+      <td><input class="cell cell-name" data-kind="othername" data-i="${i}" type="text" value="${escapeAttr(o.name)}"/></td>
+      <td class="num"><input class="cell" data-kind="otheramt" data-i="${i}" type="number" step="any" value="${o.amount||0}"/></td>
+      <td class="num" data-out="otherhead" data-i="${i}">0</td>
+      <td class="row-actions"><button class="icon-btn" data-kind="otherdel" data-i="${i}" title="Remove item">✕</button></td>
+    </tr>
+  `).join('');
+
+  const finalRows = document.getElementById('finalRows');
+  finalRows.innerHTML = state.people.map(p=>`
+    <tr data-row-id="${p.id}">
+      <td class="name" data-out="fname" data-id="${p.id}">${escapeHtml(p.name)}</td>
+      <td class="num" data-out="fother" data-id="${p.id}">0</td>
+      <td class="num" data-out="fdue" data-id="${p.id}">0</td>
+      <td class="num"><input class="cell" data-kind="rent" data-id="${p.id}" type="number" step="any" value="${state.rent[p.id]||0}"/></td>
+      <td class="num" data-out="ftotal" data-id="${p.id}" style="font-weight:600;">0</td>
+    </tr>
+  `).join('');
+
+  attachInputHandlers();
+  updateComputed();
+}
+
+function escapeAttr(s){ return String(s).replace(/"/g,'&quot;'); }
+function escapeHtml(s){ return String(s).replace(/[&<>]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+
+// ---- Lightweight refresh of computed cells only (keeps focus/cursor intact) ----
+function updateComputed(){
+  const c = calc();
+
+  document.getElementById('stampRate').textContent = '৳' + fmt(c.mealRate);
+  document.getElementById('otherHint').textContent = 'Split evenly across ' + c.N + (c.N===1?' person':' people');
+
+  state.people.forEach(p=>{
+    setOut('expense', p.id, fmt(c.expense[p.id]));
+    setOut('due', p.id, fmtSigned(c.due[p.id]), c.due[p.id]>=0?'due-pos':'due-neg');
+    setOut('fother', p.id, fmt(c.perHead));
+    setOut('fdue', p.id, fmtSigned(c.due[p.id]), c.due[p.id]>=0?'due-pos':'due-neg');
+    setOut('ftotal', p.id, fmt(c.finalTotal[p.id]));
+  });
+  document.getElementById('totCost').textContent = fmt(c.totCost);
+  document.getElementById('totMeals').textContent = fmt(c.totMeals);
+  document.getElementById('totExpense').textContent = fmt(state.people.reduce((s,p)=>s+c.expense[p.id],0));
+  document.getElementById('totDue').textContent = fmtSigned(state.people.reduce((s,p)=>s+c.due[p.id],0));
+
+  state.other.forEach((o,i)=>{
+    const el = document.querySelector(`[data-out="otherhead"][data-i="${i}"]`);
+    if(el) el.textContent = fmt((Number(o.amount)||0)/c.N);
+  });
+  document.getElementById('totOther').textContent = fmt(c.totOther);
+  document.getElementById('totOtherHead').textContent = fmt(c.perHead);
+
+  document.getElementById('fTotOther').textContent = fmt(c.perHead*c.N);
+  document.getElementById('fTotDue').textContent = fmtSigned(state.people.reduce((s,p)=>s+c.due[p.id],0));
+  document.getElementById('fTotRent').textContent = fmt(state.people.reduce((s,p)=>s+(Number(state.rent[p.id])||0),0));
+  document.getElementById('fTotTotal').textContent = fmt(state.people.reduce((s,p)=>s+c.finalTotal[p.id],0));
+
+  const [y,mo] = currentMonth.split('-');
+  document.getElementById('printMonthLabel').textContent = new Date(Number(y),Number(mo)-1,1).toLocaleString('en-US',{month:'long', year:'numeric'});
+}
+
+function setOut(kind, id, text, extraClass){
+  const el = document.querySelector(`[data-out="${kind}"][data-id="${id}"]`);
+  if(!el) return;
+  el.textContent = text;
+  if(extraClass){ el.className = el.className.replace(/\bdue-(pos|neg)\b/g,'').trim() + ' ' + extraClass; }
+}
+
+function attachInputHandlers(){
+  document.querySelectorAll('[data-kind="cost"]').forEach(el=>{
+    el.oninput = e=>{ state.cost[e.target.dataset.id] = e.target.value===''?0:Number(e.target.value); updateComputed(); scheduleSave(); };
+  });
+  document.querySelectorAll('[data-kind="meals"]').forEach(el=>{
+    el.oninput = e=>{ state.meals[e.target.dataset.id] = e.target.value===''?0:Number(e.target.value); updateComputed(); scheduleSave(); };
+  });
+  document.querySelectorAll('[data-kind="rent"]').forEach(el=>{
+    el.oninput = e=>{ state.rent[e.target.dataset.id] = e.target.value===''?0:Number(e.target.value); updateComputed(); scheduleSave(); };
+  });
+  document.querySelectorAll('[data-kind="otheramt"]').forEach(el=>{
+    el.oninput = e=>{ state.other[Number(e.target.dataset.i)].amount = e.target.value===''?0:Number(e.target.value); updateComputed(); scheduleSave(); };
+  });
+  document.querySelectorAll('[data-kind="othername"]').forEach(el=>{
+    el.oninput = e=>{ state.other[Number(e.target.dataset.i)].name = e.target.value; scheduleSave(); };
+  });
+  document.querySelectorAll('[data-kind="pname"]').forEach(el=>{
+    el.oninput = e=>{
+      const p = state.people.find(p=>p.id===e.target.dataset.id);
+      if(p){ p.name = e.target.value; }
+      const mirror = document.querySelector(`[data-out="fname"][data-id="${e.target.dataset.id}"]`);
+      if(mirror) mirror.textContent = e.target.value;
+      scheduleSave();
+    };
+  });
+  document.querySelectorAll('[data-kind="otherdel"]').forEach(el=>{
+    el.onclick = e=>{ state.other.splice(Number(e.target.dataset.i),1); buildRows(); scheduleSave(); };
+  });
+  document.querySelectorAll('[data-kind="persondel"]').forEach(el=>{
+    el.onclick = e=>{
+      if(state.people.length<=1) return;
+      const id = e.target.dataset.id;
+      state.people = state.people.filter(p=>p.id!==id);
+      delete state.cost[id]; delete state.meals[id]; delete state.rent[id];
+      buildRows(); scheduleSave();
+    };
+  });
+}
+
+function scheduleSave(){
+  document.getElementById('saveState').textContent = 'saving…';
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveState, 500);
+}
+
+async function saveState(){
+  try{
+    await window.storage.set('mess:' + currentMonth, JSON.stringify(state));
+    const idxRaw = await safeGet('mess:index');
+    const idx = idxRaw ? JSON.parse(idxRaw) : [];
+    if(!idx.includes(currentMonth)){ idx.push(currentMonth); idx.sort(); await window.storage.set('mess:index', JSON.stringify(idx)); }
+    document.getElementById('saveState').textContent = 'saved · ' + new Date().toLocaleTimeString();
+    populateMonthJump();
+  }catch(err){
+    document.getElementById('saveState').textContent = 'save failed';
+    console.error(err);
+  }
+}
+
+async function safeGet(key){
+  try{
+    const r = await window.storage.get(key);
+    return r ? r.value : null;
+  }catch(err){ return null; }
+}
+
+async function loadMonth(month){
+  currentMonth = month;
+  document.getElementById('monthInput').value = month;
+  const raw = await safeGet('mess:' + month);
+  if(raw){
+    const parsed = JSON.parse(raw);
+    if(Array.isArray(parsed.people) && typeof parsed.people[0] === 'object'){
+      state = parsed;
+    } else {
+      state = defaultState();
+    }
+  } else {
+    state = defaultState();
+  }
+  buildRows();
+  document.getElementById('saveState').textContent = raw ? 'loaded' : 'new page';
+  populateMonthJump();
+}
+
+async function populateMonthJump(){
+  const idxRaw = await safeGet('mess:index');
+  const idx = idxRaw ? JSON.parse(idxRaw) : [];
+  const sel = document.getElementById('monthJump');
+  const label = m => {
+    const [y,mo] = m.split('-');
+    return new Date(Number(y), Number(mo)-1, 1).toLocaleString('en-US',{month:'short', year:'numeric'});
+  };
+  sel.innerHTML = '<option value="">Saved pages…</option>' + idx.slice().sort().reverse().map(m=>`<option value="${m}" ${m===currentMonth?'selected':''}>${label(m)}</option>`).join('');
+}
+
+document.getElementById('monthInput').addEventListener('change', e=>{ loadMonth(e.target.value); });
+document.getElementById('monthJump').addEventListener('change', e=>{ if(e.target.value) loadMonth(e.target.value); });
+
+document.getElementById('addOtherBtn').addEventListener('click', ()=>{
+  state.other.push({name:'New item', amount:0});
+  buildRows(); scheduleSave();
+});
+document.getElementById('addPersonBtn').addEventListener('click', ()=>{
+  const p = { id: uid(), name: 'New person' };
+  state.people.push(p);
+  state.cost[p.id]=0; state.meals[p.id]=0; state.rent[p.id]=0;
+  buildRows(); scheduleSave();
+});
+document.getElementById('resetBtn').addEventListener('click', ()=>{
+  if(confirm("Clear all entries for this month's page?")){
+    state = defaultState();
+    buildRows(); scheduleSave();
+  }
+});
+document.getElementById('exportPdfBtn').addEventListener('click', ()=>{
+  window.print();
+});
+
+loadMonth(currentMonth);
+</script>
+</body>
+</html>
